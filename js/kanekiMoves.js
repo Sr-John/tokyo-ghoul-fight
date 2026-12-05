@@ -293,8 +293,57 @@ export const KANEKI_MOVES = {
       ],
     },
     chains: [
-      { input: 'a', to: 200, on: 'contact' },
+      // No combo do J, a seguir vem a rajada (antes voltava ao 200, em ciclo).
+      { input: 'a', to: 216, on: 'contact' },
       { input: 'c', to: 400, on: 'contact' },
+    ],
+  },
+
+  // A rajada de socos: o 4.º golpe do combo do J. Cinco socos rápidos e um
+  // directo que empurra; o J a seguir fecha com o pontapé que levanta (210).
+  // A animação é montada no Kaneki.js, com os frames do 200 e do 205.
+  216: {
+    action: 216,
+    physics: 'S',
+    power: 80,
+    // Vai avançando um pouco, para os socos não saírem do alcance.
+    velocity: [
+      { elem: 2, x: 1.5 },
+      { elem: 6, x: 1.5 },
+      { elem: 12, x: 3.5 },
+      { elem: 13, x: 0 },
+    ],
+    sounds: [
+      { elem: 2, sound: [10, 103], volume: 0.6 },
+      { elem: 4, sound: [10, 105], volume: 0.6 },
+      { elem: 6, sound: [10, 103], volume: 0.6 },
+      { elem: 8, sound: [10, 105], volume: 0.6 },
+      { elem: 10, sound: [10, 103], volume: 0.6 },
+      { elem: 12, sound: [0, 2], chance: 0.5 },
+      { elem: 12, sound: [10, 107] },
+    ],
+    hits: [
+      ...[2, 4, 6, 8, 10].map((elem, index) => ({
+        elem,
+        damage: 7,
+        stun: 16,
+        push: [-0.5, 0],
+        pause: [2, 4],
+        sounds: [{ sound: index % 2 ? [1, 6] : [1, 4], volume: 0.7 }, { sound: [10, 132], volume: 0.5 }],
+      })),
+      {
+        elem: 12,
+        damage: 18,
+        stun: 26,
+        push: [-4.5, 0],
+        pause: [8, 12],
+        sounds: [{ sound: [2, 3] }, { sound: [1, 6], volume: 0.75 }, { sound: [1, 32], volume: 0.3 }],
+      },
+    ],
+    chains: [
+      { input: 'a', to: 210, on: 'contact', minElem: 12 },
+      { input: 'c', to: 400, on: 'contact', minElem: 12 },
+      ...cancels('hit', 12),
     ],
   },
 

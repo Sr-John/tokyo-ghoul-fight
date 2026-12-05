@@ -20,7 +20,7 @@ export const COMMAND_PAGES = [
             ['A / D', 'andar · S agachar'],
             ['K', 'saltar (no ar outra vez: salto duplo)'],
             ['L', 'correr · no ar, investida'],
-            ['J', 'soco (combo)'],
+            ['J', 'soco · J J J J J: a 4.ª é a rajada'],
             ['W + J', 'gancho que levanta'],
             ['S + J', 'avanço com o kakugan'],
             ['O', 'golpe pesado'],

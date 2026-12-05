@@ -147,6 +147,42 @@ function addMaskAnimation(character) {
   };
 }
 
+/**
+ * A rajada de socos (o golpe 216, no fim do combo do J). O pacote não a
+ * traz: monta-se com os frames do soco (200) e do directo (205), um a seguir
+ * ao outro e depressa, e fecha com o directo inteiro. Os frames trazem as
+ * caixas de ataque deles, por isso cada soco acerta onde se vê o braço.
+ * Faz-se nas duas formas, com e sem máscara.
+ */
+const BARRAGE_ACTION = 216;
+
+function addBarrageAnimation(character) {
+  for (const form of [0, MASKED_FORM]) {
+    const jab = character.actions[200 + form];
+    const straight = character.actions[205 + form];
+    if (!jab || !straight) continue;
+
+    const frame = (source, index, ticks) => ({ ...source.frames[index], t: ticks });
+    // Recolher o braço e soltar o outro: [o frame de recolher, o do soco].
+    const punch = (source) => [frame(source, 1, 2), frame(source, 2, 3)];
+
+    character.actions[BARRAGE_ACTION + form] = {
+      frames: [
+        frame(straight, 1, 3),       // 1  o balanço
+        frame(jab, 2, 3),            // 2  1.º soco
+        ...punch(straight),          // 3, 4  2.º
+        ...punch(jab),               // 5, 6  3.º
+        ...punch(straight),          // 7, 8  4.º
+        ...punch(jab),               // 9, 10 5.º
+        frame(straight, 1, 3),       // 11 o balanço do último
+        frame(straight, 2, 10),      // 12 o directo final, de braço esticado
+        frame(straight, 3, 4),       // 13 a recolher
+        frame(straight, 5, 6),       // 14 de volta à guarda
+      ],
+    };
+  }
+}
+
 const KANEKI_SOUNDS = pickSounds(KANEKI_ACTIONS);
 
 /** Todas as animações do Kaneki numa das formas: `form` é 0 ou MASKED_FORM. */
@@ -210,7 +246,10 @@ function drawLimb(ctx, { x, y, width, length, angle, color, boot }) {
 export class Kaneki extends MoveFighter {
   /** `character` é o CharacterAtlas do Kaneki; sem ele, fica o boneco de reserva. */
   constructor({ character = null, ...options }) {
-    if (character) addMaskAnimation(character);
+    if (character) {
+      addMaskAnimation(character);
+      addBarrageAnimation(character);
+    }
 
     super({
       animations: character ? kanekiAnimations(character) : {},
