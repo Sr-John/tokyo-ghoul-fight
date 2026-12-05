@@ -7,8 +7,9 @@ import { Cutscene } from './Cutscene.js';
  * Começa depois de o golpe de abertura (o estado 3000, em kanekiMoves.js)
  * acertar. São seis tempos: a transformação sobre o ecrã branco, duas
  * passagens em kakuja, a perseguição, a chuva de golpes no ar e o golpe
- * final. O adversário fica travado do princípio ao fim e só perde vida no
- * golpe final: um terço da que tem no máximo.
+ * final. O adversário fica travado do princípio ao fim e perde, ao todo, um
+ * terço da vida que tem no máximo: um bocado em cada golpe que leva, para a
+ * barra ir descendo à vista, e o resto no golpe final.
  *
  * As posições e velocidades são as do MUGEN: x é a distância ao centro do
  * ecrã, positiva para a frente do Kaneki; y a altura em relação ao chão,
@@ -39,6 +40,15 @@ const BAR_TICKS = 15;
  * de 1 fica mais clara, que é o que deixa o Kaneki ler-se por cima dela.
  */
 const BACKDROP_ALPHA = 0.6;
+
+/**
+ * O dano da cena, em fracções do total (um terço da vida máxima): cada
+ * impacto das passagens e cada rajada da chuva de golpes tiram um pouco; o
+ * golpe final tira o que faltar.
+ */
+const ULTIMATE_DAMAGE = 1 / 3;
+const IMPACT_SHARE = 0.04;
+const BARRAGE_SHARE = 0.012;
 
 /** Quantos ticks dura o clarão de ecrã de um impacto. */
 const FLASH_TICKS = 2;
@@ -192,6 +202,25 @@ export function createUltimate({
     spawnAt(foe, fxAnimation(3044), { dy, scale: [scale, scale], layer: 'front' });
     enemy.hitFlash = 6;
     screenFlash();
+    hurt(IMPACT_SHARE);
+  }
+
+  // O dano já tirado, para o golpe final tirar só o que falta.
+  const totalDamage = enemy.maxHealth * ULTIMATE_DAMAGE;
+  let dealt = 0;
+
+  /**
+   * Tira uma fracção do dano da cena e conta um toque no combo. Antes do
+   * golpe final nunca o mata: fica-lhe sempre um bocado de vida.
+   */
+  function hurt(share, { final = false } = {}) {
+    const wanted = final ? totalDamage - dealt : totalDamage * share;
+    const amount = final ? wanted : Math.max(0, Math.min(wanted, enemy.health - 1));
+    enemy.takeDamage(amount);
+    dealt += amount;
+    // Fica "atordoado" enquanto a cena dura: o contador de combo continua.
+    enemy.comboHits = enemy.hitStun > 0 ? enemy.comboHits + 1 : 1;
+    enemy.hitStun = 1;
   }
 
   /**
@@ -457,6 +486,7 @@ export function createUltimate({
             // Um clarão curto por golpe: se durasse os 5 ticks até ao
             // seguinte, o adversário ficava branco o tempo todo.
             enemy.hitFlash = 2;
+            hurt(BARRAGE_SHARE);
           },
         },
         { at: 40, every: 8, run: () => sounds(SLASH_SOUNDS) },
@@ -537,8 +567,8 @@ export function createUltimate({
             cover(fxAnimation(3039), { layer: 'front', tag: null });
             cover(fxAnimation(3043), { layer: 'front', tag: null });
 
-            // O dano da cena inteira, de uma vez: um terço da vida.
-            enemy.takeDamage(enemy.maxHealth / 3);
+            // O golpe final: o que falta do terço da vida.
+            hurt(0, { final: true });
             enemy.hitFlash = 10;
 
             // A poça de sangue aos pés do adversário, se o golpe o matou.

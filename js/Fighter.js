@@ -208,7 +208,8 @@ export class Fighter {
 
   /** Retira vida, sem nunca descer abaixo de zero. */
   takeDamage(amount) {
-    this.health = Math.max(0, this.health - amount);
+    // No treino (`immortal`) ninguém morre: a vida pára em 1.
+    this.health = Math.max(this.immortal ? 1 : 0, this.health - amount);
   }
 
   jump(force) {

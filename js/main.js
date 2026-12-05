@@ -2,6 +2,7 @@ import { Announcer } from './Announcer.js';
 import { Arena } from './Arena.js';
 import { Camera } from './Camera.js';
 import { ComboCounter } from './ComboCounter.js';
+import { COMMAND_PAGES, drawCommandPage } from './CommandList.js';
 import { EnemyAi } from './EnemyAi.js';
 import { resolveHits, resolvePush } from './combat.js';
 import { EffectLayer, loadPicture } from './Effects.js';
@@ -16,6 +17,7 @@ import { Hud } from './Hud.js';
 import { InputHandler } from './InputHandler.js';
 import { PowerBar } from './PowerBar.js';
 import { Tanjiro } from './Tanjiro.js';
+import { Training } from './Training.js';
 import { TANJIRO_MAX_HEALTH } from './tanjiroMoves.js';
 
 const CANVAS_WIDTH = 1024;
@@ -361,11 +363,37 @@ function setPhase(phase) {
   match.phaseTicks = 0;
 }
 
+/** As opções e as contas do modo de treino (só servem nesse modo). */
+const training = new Training({ input, width: CANVAS_WIDTH });
+
 /** Começa uma partida nova no modo escolhido, com a apresentação. */
 function startMatch(mode) {
   screen = 'match';
   Object.assign(match, { mode, wins: [0, 0], round: 1, over: false });
-  startRound({ intro: true });
+  if (mode === 'training') startTraining();
+  else startRound({ intro: true });
+}
+
+/**
+ * O treino: sem entradas, anúncios, relógio nem rounds. Os dois começam no
+ * sítio, a luta começa logo e ninguém morre.
+ */
+function startTraining() {
+  startFight();
+  skipIntro();
+  camera.jumpToTarget();
+  training.attach([player1, player2]);
+  if (hud) {
+    hud.time = null;
+    hud.winsNeeded = 0;
+  }
+  setPhase('fight');
+}
+
+/** Um tick do treino: as opções, a vida que volta e a energia cheia. */
+function updateTraining() {
+  if (training.readKeys()) startTraining();
+  training.update();
 }
 
 /**
@@ -434,6 +462,10 @@ function endRound(side, reason) {
  * ao fim — por K.O. ou por o tempo acabar (ganha quem tiver mais vida).
  */
 function updateRound() {
+  if (match.mode === 'training') {
+    updateTraining();
+    return;
+  }
   match.phaseTicks += 1;
 
   if (match.phase === 'intro' && !introStep) beginAnnounce();
@@ -615,6 +647,11 @@ function handleInput() {
         fighter.control(frozen ? {} : enemyAi.next());
         continue;
       }
+      // No treino, o boneco faz o que estiver escolhido no painel.
+      if (controls.player === 2 && match.mode === 'training') {
+        fighter.control(frozen ? {} : training.dummyInput(held, enemyAi));
+        continue;
+      }
 
       fighter.control(frozen ? {} : held);
       continue;
@@ -673,82 +710,39 @@ let pauseHeld = false;
 /** A música de fundo, para a pausa a poder calar. */
 let music = null;
 
-/** A lista de comandos de cada lado, que a pausa mostra: [teclas, o que faz]. */
-const COMMAND_LISTS = [
-  {
-    title: 'KANEKI  ·  JOGADOR 1',
-    color: '#ff4d6d',
-    commands: [
-      ['A / D', 'andar'],
-      ['K', 'saltar (duas vezes: salto duplo)'],
-      ['L', 'correr · no ar, investida'],
-      ['J', 'soco · W+J gancho · S+J avanço'],
-      ['O', 'pesado · S+O kagune do chão'],
-      ['U', 'kagune · W+U leque · S+U chicote'],
-      ['I', 'especial · W+I especial 2 (1 nível)'],
-      ['S,D + J/O/U', 'especiais (1 nível)'],
-      ['S,A + J/O/U', 'especiais (1 nível)'],
-      ['S,D,S,D + J/O/U', 'SUPERS (1,5 a 2 níveis)'],
-      ['S + I', 'ULTIMATE (barra cheia)'],
-      ['Q (segurar)', 'carregar a energia'],
-    ],
-  },
-  {
-    title: 'TANJIRO  ·  JOGADOR 2',
-    color: '#4da3ff',
-    commands: [
-      ['← / →', 'andar · 2 saltar · 3 correr'],
-      ['1 / 6 / 4', 'soco · pesado · espada · 9 carregar'],
-      ['↓ + 1', 'Dança do Deus do Fogo (1 nível)'],
-      ['5 · ↑+5 · →+5', 'especiais (1 nível)'],
-      ['↑+6 · →+6', 'especiais (1 nível)'],
-      ['→+4 · ↓+4', 'roda de água · agarrão'],
-      ['↑ + 4', 'super (2 níveis)'],
-      ['↓+5 · ↓+6', 'ULTIMATES (barra cheia)'],
-      ['↑ + 1', 'o reforço (1 nível)'],
-      ['→+5 no ar', 'o corte em queda (1 nível)'],
-      ['com o fogo', 'os mesmos botões dão os golpes de fogo'],
-      ['fogo: ↓ + 9', 'atira a espada (4 ao pé dela apanha-a)'],
-    ],
-  },
-];
+/** As teclas que mudam de página na lista de comandos da pausa. */
+const PAGE_KEYS = { previous: ['ArrowLeft', 'KeyA'], next: ['ArrowRight', 'KeyD'] };
 
-/** Escurece o último frame e escreve por cima o aviso e os comandos. */
+/** A página da lista de comandos que a pausa mostra, e as teclas de página já premidas. */
+let pausePage = 0;
+let pageHeld = { previous: true, next: true };
+
+// O último frame do combate, guardado ao pausar: as páginas desenham-se por
+// cima dele, escurecido, sem o jogo ter de correr.
+const pauseSnapshot = document.createElement('canvas');
+pauseSnapshot.width = CANVAS_WIDTH;
+pauseSnapshot.height = CANVAS_HEIGHT;
+
+/** O frame guardado, escurecido, e a página da lista de comandos por cima. */
 function drawPauseScreen() {
+  ctx.drawImage(pauseSnapshot, 0, 0);
   ctx.save();
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = 'italic 900 44px sans-serif';
-  ctx.fillText('PAUSADO', CANVAS_WIDTH / 2, 62);
-
-  // Uma coluna por jogador, cada uma com as teclas à esquerda.
-  COMMAND_LISTS.forEach((list, index) => {
-    const left = 70 + index * (CANVAS_WIDTH / 2);
-    ctx.textAlign = 'left';
-    ctx.font = 'italic 900 20px sans-serif';
-    ctx.fillStyle = list.color;
-    ctx.fillText(list.title, left, 125);
-
-    list.commands.forEach(([keys, action], row) => {
-      const y = 160 + row * 29;
-      ctx.font = 'bold 15px sans-serif';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(keys, left, y);
-      ctx.font = '15px sans-serif';
-      ctx.fillStyle = '#c9cad2';
-      ctx.fillText(action, left + 150, y);
-    });
-  });
-
-  ctx.textAlign = 'center';
-  ctx.font = '17px sans-serif';
-  ctx.fillStyle = '#c9cad2';
-  ctx.fillText('Esc para continuar  ·  M liga e desliga a música', CANVAS_WIDTH / 2, CANVAS_HEIGHT - 36);
   ctx.restore();
+  drawCommandPage(ctx, pausePage, CANVAS_WIDTH, CANVAS_HEIGHT);
+}
+
+/** Na pausa: muda de página com ← / → (ou A / D), só no momento em que se carrega. */
+function updatePausePages() {
+  for (const [direction, step] of [['previous', -1], ['next', 1]]) {
+    const down = PAGE_KEYS[direction].some((code) => input.isPressed(code));
+    if (down && !pageHeld[direction]) {
+      pausePage = (pausePage + step + COMMAND_PAGES.length) % COMMAND_PAGES.length;
+      drawPauseScreen();
+    }
+    pageHeld[direction] = down;
+  }
 }
 
 /** Lê a tecla de pausa e, se foi premida agora, pára ou retoma o jogo. */
@@ -756,11 +750,16 @@ function updatePause() {
   const down = input.isPressed(PAUSE_KEY);
   const pressed = down && !pauseHeld;
   pauseHeld = down;
-  if (!pressed) return;
+  if (!pressed) {
+    if (paused) updatePausePages();
+    return;
+  }
 
   paused = !paused;
   if (paused) {
-    // O ecrã fica como estava: o aviso desenha-se uma vez só, por cima.
+    pauseSnapshot.getContext('2d').drawImage(canvas, 0, 0);
+    // As teclas que já estavam em baixo não viram logo a página.
+    pageHeld = { previous: true, next: true };
     drawPauseScreen();
     music?.pause();
   } else {
@@ -776,9 +775,12 @@ function updateMenu() {
   if (readConfirm()) startMatch(menu.mode);
 }
 
-function animate() {
-  requestAnimationFrame(animate);
-
+/**
+ * Um tick do jogo: a lógica e o desenho de 1/60 de segundo. Os números do
+ * jogo (golpes, relógio, cenas) estão todos em ticks, por isso isto corre
+ * sempre 60 vezes por segundo, seja qual for o ecrã.
+ */
+function tick() {
   if (screen === 'menu') {
     updateMenu();
     return;
@@ -862,6 +864,10 @@ function animate() {
 
   comboCounter.update();
   comboCounter.draw(ctx);
+  if (match.mode === 'training') {
+    training.draw(ctx);
+    if (input.isPressed(MENU_KEY)) screen = 'menu';
+  }
   announcer.draw(ctx);
 
   const confirmed = readConfirm();
@@ -927,5 +933,42 @@ function startMusic() {
 const game = { arena, camera, effects, match, restart: () => startMatch(match.mode ?? '2p') };
 window.game = game;
 
+/** A duração de um tick, em milissegundos: o jogo corre a 60 ticks por segundo. */
+const TICK_MS = 1000 / 60;
+/**
+ * O máximo de ticks a pôr em dia num frame. Se o browser parar (separador
+ * escondido, um engasgo longo), o atraso a mais deita-se fora em vez de o
+ * jogo correr em alta velocidade para o recuperar.
+ */
+const MAX_TICKS_PER_FRAME = 5;
+/** Quanto antes do tempo um tick ainda pode correr, em milissegundos. */
+const TICK_SLACK_MS = 2;
+
+let lastFrameTime = null;
+let pendingTime = 0;
+
+/**
+ * O ciclo do browser: corre ao ritmo do ecrã (60, 120, 144 Hz...), mas o
+ * jogo só avança os ticks que o tempo real pede. Num ecrã rápido, os frames
+ * sem tick deixam o anterior no canvas; num lento, faz-se mais de um tick.
+ */
+function animate(now) {
+  requestAnimationFrame(animate);
+
+  if (lastFrameTime === null) lastFrameTime = now - TICK_MS;
+  pendingTime += now - lastFrameTime;
+  lastFrameTime = now;
+
+  // A folga evita que, num ecrã de 60 Hz, um frame que chega 0,1 ms cedo
+  // fique sem tick e o seguinte faça dois (um engasgo à vista).
+  let ticks = 0;
+  while (pendingTime >= TICK_MS - TICK_SLACK_MS && ticks < MAX_TICKS_PER_FRAME) {
+    tick();
+    pendingTime -= TICK_MS;
+    ticks += 1;
+  }
+  if (ticks === MAX_TICKS_PER_FRAME) pendingTime = 0;
+}
+
 startMusicOnFirstInput();
-animate();
+requestAnimationFrame(animate);

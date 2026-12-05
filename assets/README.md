@@ -79,7 +79,7 @@ ficheiro explica os campos. Quem executa a tabela é o `js/MoveFighter.js`.
 | S, D, S, D + O | super Devouring Hunt (1,5 níveis) |
 | S, D, S, D + U | super Rinkaku Overkill (2 níveis) |
 | Q (segurar) | carregar a energia; ao encher com a tecla em baixo, descarga |
-| Esc | pausar e retomar (a pausa mostra a lista de comandos dos dois) |
+| Esc | pausar e retomar; na pausa, ← / → (ou A / D) folheiam a lista completa de comandos (`js/CommandList.js`): o Kaneki, o Tanjiro, e o Tanjiro com o fogo e sem a espada |
 | Enter | saltar a apresentação do início; revanche, quando aparece "Tentar novamente?" |
 | Backspace | voltar ao menu, no fim da partida |
 
@@ -266,8 +266,22 @@ Na consola, `game.ai.enabled = false` deixa-o parado, para treinar combos.
 ## A partida
 
 O jogo abre num menu (`js/Menu.js`): "1 JOGADOR" é o Kaneki contra o Tanjiro
-do computador, "2 JOGADORES" os dois no mesmo teclado. Escolhe-se com W/S ou
-com as setas, e o Enter começa.
+do computador, "2 JOGADORES" os dois no mesmo teclado e "TREINO" o Kaneki
+contra um boneco. Escolhe-se com W/S ou com as setas, e o Enter começa.
+
+O treino (`js/Training.js`) não tem entradas, anúncios, relógio nem rounds:
+ninguém morre (a vida pára em 1) e, um segundo depois de um combo acabar, a
+vida dos dois volta a encher. Uma faixa ao alto mostra o combo que está a
+decorrer e o último (golpes, dano e a percentagem da vida do Tanjiro), e
+estas teclas mudam as opções:
+
+| Tecla | O que faz |
+|---|---|
+| T | o que o boneco faz: parado, agachado, a saltar, o computador, ou o jogador 2 com as teclas dele |
+| Y | energia infinita para os dois (ligada ao começar) |
+| H | mostra as caixas de colisão |
+| R | põe os dois outra vez no sítio do início |
+| Backspace | volta ao menu |
 
 Cada partida é à melhor de 3 rounds, de 99 segundos cada. O primeiro abre com
 as entradas dos dois; todos com o anúncio ("Round 1", "Round 2", ou "Final

@@ -7,6 +7,7 @@
 export const MENU_OPTIONS = [
   { mode: 'cpu', label: '1 JOGADOR', detail: 'Kaneki contra o Tanjiro do computador' },
   { mode: '2p', label: '2 JOGADORES', detail: 'Kaneki contra Tanjiro, no mesmo teclado' },
+  { mode: 'training', label: 'TREINO', detail: 'Kaneki contra um boneco: sem tempo, sem morrer, com o dano de cada combo' },
 ];
 
 const UP_KEYS = ['KeyW', 'ArrowUp'];
@@ -59,7 +60,7 @@ export class Menu {
 
     // As opções, a escolhida com a faixa por trás.
     MENU_OPTIONS.forEach((option, index) => {
-      const y = height * 0.5 + index * 78;
+      const y = height * 0.46 + index * 72;
       const active = index === this.selected;
 
       if (active) {
