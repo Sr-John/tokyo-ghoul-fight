@@ -83,6 +83,15 @@ export class Menu {
     ctx.font = '15px sans-serif';
     ctx.fillStyle = '#c9cad2';
     ctx.fillText('W / S ou ↑ / ↓ para escolher  ·  Enter para escolher os lutadores', centerX, height * 0.88);
+
+    // Os comandos ligados: o primeiro é o jogador 1, o segundo o jogador 2.
+    const pads = this.input.padCount ?? 0;
+    ctx.font = '14px sans-serif';
+    ctx.fillStyle = pads > 0 ? '#ffd84a' : '#6f7180';
+    const padText = pads === 0
+      ? 'Comando: liga um e carrega num botão para o jogo o ver'
+      : `${pads === 1 ? '1 comando ligado (jogador 1)' : '2 comandos ligados (jogadores 1 e 2)'}  ·  A confirma  ·  Start pausa  ·  Select volta`;
+    ctx.fillText(padText, centerX, height * 0.94);
     ctx.restore();
   }
 }

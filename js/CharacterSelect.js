@@ -12,8 +12,9 @@
  */
 
 const KEYS = {
-  p1: { left: ['KeyA'], right: ['KeyD'], confirm: ['KeyJ', 'Enter', 'NumpadEnter'] },
-  p2: { left: ['ArrowLeft'], right: ['ArrowRight'], confirm: ['Digit1', 'Numpad1'] },
+  // O Enter e o NumpadEnter são também o botão A do comando de cada um.
+  p1: { left: ['KeyA'], right: ['KeyD'], confirm: ['KeyJ', 'Enter'] },
+  p2: { left: ['ArrowLeft'], right: ['ArrowRight'], confirm: ['Digit1', 'Numpad1', 'NumpadEnter'] },
   // Quem escolhe sozinho pode usar as duas mãos.
   solo: {
     left: ['KeyA', 'ArrowLeft'],

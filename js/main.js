@@ -843,6 +843,9 @@ function updateSelect() {
  * sempre 60 vezes por segundo, seja qual for o ecrã.
  */
 function tick() {
+  // Os comandos lêem-se uma vez por tick: carregam nas teclas dos jogadores.
+  input.poll();
+
   if (screen === 'menu') {
     updateMenu();
     return;

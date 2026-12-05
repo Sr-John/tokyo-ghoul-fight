@@ -294,6 +294,28 @@ direito com o Kaneki usa as teclas do jogador 2 na lista dele:
 
 Os lutadores que se podem escolher estão no `ROSTER`, em `js/main.js`.
 
+## Comandos
+
+Qualquer comando que o browser reconheça (Xbox, PlayStation, a maioria dos
+genéricos) serve; o browser só o mostra ao jogo depois de se carregar num
+botão. O primeiro ligado é o jogador 1 e o segundo o jogador 2; com um só, o
+jogador 2 fica no teclado. Cada comando carrega nas teclas do seu jogador
+(`js/InputHandler.js`), por isso serve em todo o lado: menu, escolha, pausa,
+treino.
+
+| Botão (Xbox / PlayStation) | Acção | Jogador 1 | Jogador 2 |
+|---|---|---|---|
+| cruz ou analógico esquerdo | andar, agachar, direcções | W A S D | setas |
+| X / □ | soco | J | 1 |
+| Y / △ | pesado | O | 6 |
+| B / ○ | kagune / espada | U | 4 |
+| A / ✕ | saltar; nos menus, confirmar | K e Enter | 2 e Enter do teclado numérico |
+| RB / R1 | especial | I | 5 |
+| LB / L1 ou LT / L2 | correr | L | 3 |
+| RT / R2 | carregar a energia | Q | 9 |
+| Start / Options | pausa | Esc | Esc |
+| Select / Share | voltar ao menu | Backspace | Backspace |
+
 O treino (`js/Training.js`) não tem entradas, anúncios, relógio nem rounds:
 ninguém morre (a vida pára em 1) e, um segundo depois de um combo acabar, a
 vida dos dois volta a encher. Uma faixa ao alto mostra o combo que está a
