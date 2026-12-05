@@ -47,6 +47,9 @@ const between = (low, high) => (previous) => previous >= low && previous <= high
 const isAttack = between(200, 499);
 const fromAny = (...tests) => (previous) => tests.some((test) => test(previous));
 
+/** O chicote (430) só recomeça os combos quando não vem do gancho (210). */
+const notAfterLauncher = (previous) => previous !== 210;
+
 /** Saltar ou correr a meio de um golpe que acertou. */
 const cancels = (on, minElem) => [
   { input: 'jump', to: 'jump', on, minElem },
@@ -118,10 +121,12 @@ export const KANEKI_MOVES = {
       { time: 4, sound: [0, 18], chance: 0.5 },
     ],
     chains: [
-      { input: 'a', down: true, to: 230, minTime: 5 },
+      // J a correr é o avanço com o kakugan, que segue no combo do J; o
+      // salto por cima do adversário passou para baixo + J.
+      { input: 'a', down: true, to: 235, minTime: 5 },
       { input: 'b', down: true, to: 330, minTime: 5 },
       { input: 'c', down: true, to: 430, minTime: 5 },
-      { input: 'a', to: 235, minTime: 5 },
+      { input: 'a', to: 230, minTime: 5 },
       { input: 'b', to: 335, minTime: 5 },
       { input: 'c', to: 435, minTime: 5 },
       { input: 'jump', to: 'jump', minTime: 5 },
@@ -693,7 +698,84 @@ export const KANEKI_MOVES = {
       pause: [7, 6],
       sounds: SLASH_HIT_SOUNDS,
     },
-    chains: cancels('contact', 3),
+    // No combo do U: a chicotada (306), depois a rajada (440) e o 405 a fechar.
+    chains: [
+      { input: 'c', to: 306, on: 'contact', minElem: 4 },
+      ...cancels('contact', 3),
+    ],
+  },
+
+  // A chicotada: a kagune a bater de lado, uma vez. É a animação 306 do
+  // pacote, que nenhum golpe usava. 2.º golpe do combo do U.
+  306: {
+    action: 306,
+    trail: true,
+    physics: 'S',
+    power: 50,
+    velocity: [{ time: 0, x: 2 }],
+    sounds: [
+      { elem: 3, sound: [10, 66], volume: 0.5 },
+      { elem: 3, sound: [10, 111] },
+    ],
+    hit: {
+      damage: 18,
+      stun: 24,
+      push: [-2.5, 0],
+      pause: [7, 8],
+      sounds: SLASH_HIT_SOUNDS,
+    },
+    chains: [
+      { input: 'c', to: 440, on: 'contact', minElem: 4 },
+      ...cancels('contact', 4),
+    ],
+  },
+
+  // A rajada de kagune: cinco estocadas rápidas e a chicotada a fechar; o
+  // U a seguir dá o golpe que levanta (405). A animação monta-se no
+  // Kaneki.js, com frames do 400, do 311 e do 306.
+  440: {
+    action: 440,
+    trail: true,
+    physics: 'S',
+    power: 80,
+    // Vai avançando, para as estocadas não saírem do alcance.
+    velocity: [
+      { elem: 2, x: 1.5 },
+      { elem: 6, x: 1.5 },
+      { elem: 12, x: 3 },
+      { elem: 13, x: 0 },
+    ],
+    sounds: [
+      { elem: 2, sound: [10, 66], volume: 0.4 },
+      { elem: 4, sound: [10, 111], volume: 0.6 },
+      { elem: 6, sound: [10, 66], volume: 0.4 },
+      { elem: 8, sound: [10, 111], volume: 0.6 },
+      { elem: 10, sound: [10, 66], volume: 0.4 },
+      { elem: 12, sound: [10, 65] },
+      { elem: 12, sound: [10, 108] },
+    ],
+    hits: [
+      ...[2, 4, 6, 8, 10].map((elem) => ({
+        elem,
+        damage: 8,
+        stun: 16,
+        push: [-0.5, 0],
+        pause: [2, 4],
+        sounds: [{ sound: [10, 136], volume: 0.6 }, { sound: [10, 79], volume: 0.3 }],
+      })),
+      {
+        elem: 12,
+        damage: 22,
+        stun: 26,
+        push: [-4.5, 0],
+        pause: [8, 12],
+        sounds: SLASH_HIT_SOUNDS,
+      },
+    ],
+    chains: [
+      { input: 'c', to: 405, on: 'contact', minElem: 12 },
+      ...cancels('hit', 12),
+    ],
   },
 
   405: {
@@ -714,7 +796,12 @@ export const KANEKI_MOVES = {
       pause: [6, 12],
       sounds: [{ sound: [10, 78] }, { sound: [10, 137] }, { sound: [10, 79], volume: 0.4 }],
     },
-    chains: cancels('hit', 4),
+    chains: [
+      // Sozinho (cima + U), o U a seguir dá a chicotada; no fim do combo do
+      // U (vindo da rajada) fecha, senão dava um ciclo.
+      { input: 'c', to: 306, on: 'contact', minElem: 6, from: (previous) => previous !== 440 },
+      ...cancels('hit', 4),
+    ],
   },
 
   // Baixo + C: chicote longo que acerta duas vezes e puxa o adversário.
@@ -742,8 +829,11 @@ export const KANEKI_MOVES = {
       { elem: 7, damage: 0, stun: 20, push: [12.5, 0], pause: [0, 2] },
     ],
     chains: [
-      { input: 'a', to: 200, on: 'contact', minTime: 24 },
-      { input: 'b', to: 300, on: 'contact', minTime: 24 },
+      { input: 'c', to: 440, on: 'contact', minTime: 24 },
+      // J e O recomeçam os combos, mas não quando o chicote já vem do fim
+      // do combo do J (210): aí dava um ciclo sem fim.
+      { input: 'a', to: 200, on: 'contact', minTime: 24, from: notAfterLauncher },
+      { input: 'b', to: 300, on: 'contact', minTime: 24, from: notAfterLauncher },
     ],
   },
 
@@ -777,7 +867,11 @@ export const KANEKI_MOVES = {
         { sound: [10, 79], volume: 0.5 },
       ],
     },
-    chains: [{ input: 'jump', to: 'jump', on: 'contact', minElem: 5 }],
+    chains: [
+      // Ainda no ar, atrás de quem atirou: a kagune aérea.
+      { input: 'c', to: 445, on: 'contact', minElem: 5 },
+      { input: 'jump', to: 'jump', on: 'contact', minElem: 5 },
+    ],
   },
 
   445: {

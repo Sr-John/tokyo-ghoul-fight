@@ -186,6 +186,49 @@ function addBarrageAnimation(character) {
   }
 }
 
+/**
+ * A rajada de kagune (o golpe 440, no combo do U). Estocadas rápidas da
+ * kagune (os frames do 400) e, sem máscara, a kagune dupla esticada do 311,
+ * que o pacote traz sem caixas de ataque: leva as da estocada do 400, que
+ * chega ao mesmo sítio. Fecha com a chicotada do 306. Com máscara não há
+ * 311, e as estocadas são todas do 400.
+ */
+const KAGUNE_BARRAGE_ACTION = 440;
+
+function addKaguneBarrageAnimation(character) {
+  for (const form of [0, MASKED_FORM]) {
+    const stab = character.actions[400 + form];
+    const lash = character.actions[306 + form];
+    if (!stab || !lash) continue;
+
+    const frame = (source, index, ticks) => ({ ...source.frames[index], t: ticks });
+    const long = character.actions[311 + form];
+    // A segunda estocada: a kagune dupla, com as caixas da estocada do 400.
+    const second = long
+      ? { ...long.frames[3], t: 3, hit: stab.frames[2].hit, body: stab.frames[2].body }
+      : frame(stab, 3, 3);
+
+    character.actions[KAGUNE_BARRAGE_ACTION + form] = {
+      frames: [
+        frame(stab, 1, 3),      // 1  a kagune a sair
+        frame(stab, 2, 3),      // 2  1.ª estocada
+        frame(stab, 1, 2),      // 3
+        second,                 // 4  2.ª
+        frame(stab, 1, 2),      // 5
+        frame(stab, 3, 3),      // 6  3.ª
+        frame(stab, 1, 2),      // 7
+        { ...second },          // 8  4.ª
+        frame(stab, 1, 2),      // 9
+        frame(stab, 2, 3),      // 10 5.ª
+        frame(lash, 1, 3),      // 11 a kagune a recolher para a chicotada
+        frame(lash, 2, 8),      // 12 a chicotada, a fechar
+        frame(lash, 3, 3),      // 13
+        frame(lash, 4, 4),      // 14 de volta à guarda
+      ],
+    };
+  }
+}
+
 const KANEKI_SOUNDS = pickSounds(KANEKI_ACTIONS);
 
 /** Todas as animações do Kaneki numa das formas: `form` é 0 ou MASKED_FORM. */
@@ -252,6 +295,7 @@ export class Kaneki extends MoveFighter {
     if (character) {
       addMaskAnimation(character);
       addBarrageAnimation(character);
+      addKaguneBarrageAnimation(character);
     }
 
     super({

@@ -66,9 +66,10 @@ ficheiro explica os campos. Quem executa a tabela é o `js/MoveFighter.js`.
 | A / D | andar |
 | K | saltar; com A ou D em baixo, avança um pouco (uma segunda vez no ar: salto duplo) |
 | L | correr (no ar: investida); dois toques em A ou D fazem o mesmo |
-| J | soco · W + J gancho que levanta · S + J avanço com o kakugan |
+| J | soco (J J J J J: soco, directo, avanço, rajada de socos, gancho) · W + J gancho que levanta · S + J avanço com o kakugan |
 | O | golpe pesado · S + O kagune que rebenta do chão |
-| U | kagune · W + U leque que levanta · S + U chicote longo |
+| U | kagune (U U U U: estocada, chicotada, rajada de kagune, leque que levanta) · W + U leque que levanta, e o U segue · S + U chicote longo, e o U dá a rajada |
+| L e depois J / U | a correr: J é o avanço com o kakugan (segue no combo do J), S + J o salto por cima, U a kagune que atira ao ar (o U a seguir ainda o apanha no ar) |
 | I | especial 1, Binge Strike (gasta um nível de energia) |
 | W + I, ou I no ar | especial 2, Rinkaku Assault (um nível) |
 | S + I | ultimate (barra de energia cheia) |
