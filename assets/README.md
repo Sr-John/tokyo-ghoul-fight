@@ -265,9 +265,34 @@ Na consola, `game.ai.enabled = false` deixa-o parado, para treinar combos.
 
 ## A partida
 
-O jogo abre num menu (`js/Menu.js`): "1 JOGADOR" é o Kaneki contra o Tanjiro
-do computador, "2 JOGADORES" os dois no mesmo teclado e "TREINO" o Kaneki
-contra um boneco. Escolhe-se com W/S ou com as setas, e o Enter começa.
+O jogo abre num menu (`js/Menu.js`): "1 JOGADOR" é contra o computador,
+"2 JOGADORES" os dois no mesmo teclado e "TREINO" contra um boneco.
+Escolhe-se com W/S ou com as setas, e o Enter segue para a escolha de
+personagem.
+
+Na escolha (`js/CharacterSelect.js`), cada lado escolhe o Kaneki ou o
+Tanjiro; pode ser o mesmo dos dois lados (no espelho, o da direita fica com
+outras cores). A dois, o jogador 1 muda com A / D e confirma com J ou Enter,
+e o jogador 2 muda com ← / → e confirma com 1, ao mesmo tempo. Contra o
+computador e no treino, o jogador 1 escolhe o seu e depois o adversário. O
+Backspace desfaz a última escolha e, sem nenhuma, volta ao menu. A revanche
+repete os mesmos lutadores.
+
+Os botões são os mesmos para os dois personagens, por isso quem joga do lado
+direito com o Kaneki usa as teclas do jogador 2 na lista dele:
+
+| Jogador 1 | Jogador 2 |
+|---|---|
+| A / D / W / S | ← / → / ↑ / ↓ |
+| J | 1 |
+| K (saltar) | 2 |
+| L (correr) | 3 |
+| U | 4 |
+| I | 5 |
+| O | 6 |
+| Q (carregar) | 9 |
+
+Os lutadores que se podem escolher estão no `ROSTER`, em `js/main.js`.
 
 O treino (`js/Training.js`) não tem entradas, anúncios, relógio nem rounds:
 ninguém morre (a vida pára em 1) e, um segundo depois de um combo acabar, a

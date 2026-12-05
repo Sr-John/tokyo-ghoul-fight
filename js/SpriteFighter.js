@@ -98,6 +98,9 @@ export class SpriteFighter extends Fighter {
     /** Liga o desenho das caixas de colisão, para afinar os golpes. */
     this.showBoxes = false;
 
+    /** Um filtro de cor (CSS) para o corpo, ou null: o do espelho. */
+    this.tint = null;
+
     /** Ticks que ainda restam ao borrão da corrida (0 = sem borrão). */
     this.speedBlur = 0;
 
@@ -374,6 +377,8 @@ export class SpriteFighter extends Fighter {
     // arte.
     ctx.translate(this.position.x + this.width / 2, this.position.y + this.height);
     ctx.scale(this.facing, 1);
+    // As cores do lado direito no espelho (o mesmo lutador dos dois lados).
+    if (this.tint) ctx.filter = this.tint;
     if (this.speedBlur > 0) this.drawSpeedBlur(ctx, animation, scale);
     else animation.draw(ctx, this.animator.frameIndex, scale);
     // O clarão de quem apanha: o mesmo frame outra vez, somado por cima.
@@ -402,14 +407,14 @@ export class SpriteFighter extends Fighter {
       ctx.save();
       ctx.translate(-i * SPEED_BLUR_STEP * strength, 0);
       ctx.globalAlpha *= 0.35 * strength * (1 - i / (SPEED_BLUR_COPIES + 1));
-      ctx.filter = 'blur(3px)';
+      ctx.filter = `${this.tint ?? ''} blur(3px)`;
       animation.draw(ctx, frame, scale);
       ctx.restore();
     }
 
     ctx.save();
     ctx.globalAlpha *= 1 - 0.45 * strength;
-    ctx.filter = `blur(${(1.5 * strength).toFixed(2)}px)`;
+    ctx.filter = `${this.tint ?? ''} blur(${(1.5 * strength).toFixed(2)}px)`;
     animation.draw(ctx, frame, scale);
     ctx.restore();
   }

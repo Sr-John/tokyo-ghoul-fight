@@ -5,9 +5,9 @@
  */
 
 export const MENU_OPTIONS = [
-  { mode: 'cpu', label: '1 JOGADOR', detail: 'Kaneki contra o Tanjiro do computador' },
-  { mode: '2p', label: '2 JOGADORES', detail: 'Kaneki contra Tanjiro, no mesmo teclado' },
-  { mode: 'training', label: 'TREINO', detail: 'Kaneki contra um boneco: sem tempo, sem morrer, com o dano de cada combo' },
+  { mode: 'cpu', label: '1 JOGADOR', detail: 'contra o computador' },
+  { mode: '2p', label: '2 JOGADORES', detail: 'os dois no mesmo teclado' },
+  { mode: 'training', label: 'TREINO', detail: 'contra um boneco: sem tempo, sem morrer, com o dano de cada combo' },
 ];
 
 const UP_KEYS = ['KeyW', 'ArrowUp'];
@@ -82,7 +82,7 @@ export class Menu {
 
     ctx.font = '15px sans-serif';
     ctx.fillStyle = '#c9cad2';
-    ctx.fillText('W / S ou ↑ / ↓ para escolher  ·  Enter para começar', centerX, height * 0.88);
+    ctx.fillText('W / S ou ↑ / ↓ para escolher  ·  Enter para escolher os lutadores', centerX, height * 0.88);
     ctx.restore();
   }
 }

@@ -2,6 +2,7 @@ import { Announcer } from './Announcer.js';
 import { Arena } from './Arena.js';
 import { Camera } from './Camera.js';
 import { ComboCounter } from './ComboCounter.js';
+import { CharacterSelect } from './CharacterSelect.js';
 import { COMMAND_PAGES, drawCommandPage } from './CommandList.js';
 import { EnemyAi } from './EnemyAi.js';
 import { resolveHits, resolvePush } from './combat.js';
@@ -135,43 +136,92 @@ let healthBars;
 let powerBar;
 let comboCounter;
 
-function createFighters() {
-  player1 = new Kaneki({
-  x: 200,
-  // Já assente no chão: a entrada começa com ele sentado, e a cair do topo
-  // do ecrã não fazia sentido.
-  y: GROUND_Y - 165,
-  color: '#2f6fed',
-  facing: 1,
-  bounds,
-  character: kanekiCharacter,
-  // A arte parada tem 55 px de altura; 165 = 3x exactos. A escala é fixa
-  // para os pixels ficarem todos do mesmo tamanho, seja qual for a animação.
-  spriteScale: 3,
-  height: 165,
-  width: 50,
-  });
+/**
+ * Os lutadores que se podem escolher. `create` faz um novo com as opções do
+ * lado (posição, virado para onde, se a entrada toca logo); `faceTop` é a
+ * altura da cara no retrato grande (0 = o cimo), para o HUD e a escolha.
+ */
+const ROSTER = [
+  {
+    id: 'kaneki',
+    name: 'KANEKI',
+    atlas: kanekiCharacter,
+    faceTop: 0.27,
+    fxAtlases: kanekiFxAtlases,
+    create: (options) => new Kaneki({
+      ...options,
+      // Já assente no chão: a entrada começa com ele sentado, e a cair do
+      // topo do ecrã não fazia sentido.
+      y: GROUND_Y - 165,
+      character: kanekiCharacter,
+      // A arte parada tem 55 px de altura; 165 = 3x exactos. A escala é fixa
+      // para os pixels ficarem todos do mesmo tamanho, seja qual for a animação.
+      spriteScale: 3,
+      height: 165,
+      width: 50,
+    }),
+  },
+  {
+    id: 'tanjiro',
+    name: 'TANJIRO',
+    atlas: tanjiroCharacter,
+    faceTop: 0.3,
+    fxAtlases: tanjiroFxAtlases,
+    create: (options) => new Tanjiro({
+      ...options,
+      y: GROUND_Y - 150,
+      character: tanjiroCharacter,
+      ultimateBackdrops: { cuts: tanjiroCutsBackdrop, dragon: tanjiroDragonBackdrop },
+      hinokamiBackdrop: tanjiroHinokamiBackdrop,
+      maxHealth: TANJIRO_MAX_HEALTH,
+      spriteScale: 3,
+      height: 150,
+      width: 50,
+    }),
+  },
+];
 
-  player2 = new Tanjiro({
-    x: 800,
-    y: GROUND_Y - 150,
-    color: '#e03a3a',
-    facing: -1,
+/** Os lutadores escolhidos para cada lado (índices do ROSTER). */
+let picks = [0, 1];
+
+/** Os nomes de cada lado, para o HUD e para anunciar quem venceu. */
+let names = ['KANEKI', 'TANJIRO'];
+
+/**
+ * No espelho (o mesmo lutador dos dois lados), o da direita leva outras
+ * cores, para se saber quem é quem.
+ */
+const MIRROR_TINT = 'sepia(0.55) hue-rotate(175deg) saturate(1.5)';
+
+/** Um lutador do ROSTER, no lado dado (0 à esquerda, 1 à direita). */
+function createFighter(entry, side) {
+  const fighter = entry.create({
+    x: side === 0 ? 200 : 800,
+    facing: side === 0 ? 1 : -1,
+    color: side === 0 ? '#2f6fed' : '#e03a3a',
     bounds,
-    character: tanjiroCharacter,
-    ultimateBackdrops: { cuts: tanjiroCutsBackdrop, dragon: tanjiroDragonBackdrop },
-    hinokamiBackdrop: tanjiroHinokamiBackdrop,
-    maxHealth: TANJIRO_MAX_HEALTH,
-    spriteScale: 3,
-    height: 150,
-    width: 50,
+    // A entrada do da esquerda toca logo; a do da direita, quando a câmara
+    // lá chegar (quem a dispara é o updateIntro).
+    autoIntro: side === 0,
   });
+  fighter.fxAtlases = entry.fxAtlases;
+  // Só o Kaneki tem uma cena (o ultimate); quem a corre é o main.js.
+  fighter.requestCutscene = (name) => requestCutscene(name, fighter);
+  return fighter;
+}
+
+function createFighters() {
+  const [left, right] = picks.map((index) => ROSTER[index]);
+  player1 = createFighter(left, 0);
+  player2 = createFighter(right, 1);
+  if (left === right) player2.tint = MIRROR_TINT;
+  names = [left.name, right.name];
 
   // Os golpes que procuram o adversário precisam de saber quem ele é.
   player1.opponent = player2;
   player2.opponent = player1;
 
-  // Quem joga pelo Tanjiro.
+  // Quem joga pelo lado direito, contra o computador.
   enemyAi = new EnemyAi({ fighter: player2, target: player1 });
 
   // Os retratos são os grandes de cada personagem; `top` é a altura da
@@ -179,18 +229,11 @@ function createFighters() {
   hud = hudAtlas && new Hud({
     atlas: hudAtlas,
     width: CANVAS_WIDTH,
-    players: [
-      {
-        fighter: player1,
-        name: 'KANEKI',
-        portrait: { atlas: kanekiCharacter, sprite: '9000,1', top: 0.27 },
-      },
-      {
-        fighter: player2,
-        name: 'TANJIRO',
-        portrait: { atlas: tanjiroCharacter, sprite: '9000,1', top: 0.3 },
-      },
-    ],
+    players: [left, right].map((entry, side) => ({
+      fighter: side === 0 ? player1 : player2,
+      name: entry.name,
+      portrait: { atlas: entry.atlas, sprite: '9000,1', top: entry.faceTop },
+    })),
   });
 
   comboCounter = new ComboCounter({ fighters: [player1, player2], width: CANVAS_WIDTH });
@@ -208,14 +251,14 @@ function createFighters() {
       x: HUD_MARGIN,
       y: HUD_TOP,
       width: HUD_BAR_WIDTH,
-      label: 'KANEKI',
+      label: names[0],
     }),
     new HealthBar({
       fighter: player2,
       x: CANVAS_WIDTH - HUD_MARGIN - HUD_BAR_WIDTH,
       y: HUD_TOP,
       width: HUD_BAR_WIDTH,
-      label: 'TANJIRO',
+      label: names[1],
       mirrored: true,
     }),
   ];
@@ -269,12 +312,13 @@ const effects = new EffectLayer({ width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
  */
 let cutscene = null;
 
-function requestCutscene(name) {
+/** `fighter` é quem a pede: o Kaneki, de qualquer dos lados. */
+function requestCutscene(name, fighter) {
   if (cutscene || name !== 'ultimate') return;
 
   cutscene = createUltimate({
-    kaneki: player1,
-    enemy: player2,
+    kaneki: fighter,
+    enemy: fighter.opponent,
     effects,
     fx: kanekiUltimateFx,
     stage: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT, groundY: arena.groundY },
@@ -332,9 +376,6 @@ const TICKS_PER_SECOND = 60;
 /** Depois do K.O. ou do fim do tempo, quanto dura a pose até ao round seguinte. */
 const ROUND_END_TICKS = 210;
 
-/** Os nomes de cada lado, para anunciar quem venceu. */
-const NAMES = ['KANEKI', 'TANJIRO'];
-
 /**
  * A partida: o modo ('cpu' contra o computador, '2p' a dois), os rounds
  * ganhos por cada lado e o round em que vai. `phase` diz em que ponto está o
@@ -354,9 +395,15 @@ const match = {
 
 const announcer = new Announcer({ atlas: announcerAtlas, width: CANVAS_WIDTH });
 
-/** O que está no ecrã: o menu inicial ou a partida. */
+/** O que está no ecrã: o menu inicial, a escolha de personagem ou a partida. */
 let screen = 'menu';
 const menu = new Menu({ input, width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
+const characterSelect = new CharacterSelect({
+  input,
+  width: CANVAS_WIDTH,
+  height: CANVAS_HEIGHT,
+  roster: ROSTER,
+});
 
 function setPhase(phase) {
   match.phase = phase;
@@ -533,9 +580,6 @@ function drawSkipHint() {
 /** Põe tudo como no início: lutadores novos, e a apresentação outra vez. */
 function startFight() {
   createFighters();
-  player1.requestCutscene = requestCutscene;
-  player1.fxAtlases = kanekiFxAtlases;
-  player2.fxAtlases = tanjiroFxAtlases;
   for (const fighter of [player1, player2]) {
     fighter.fx = new KanekiFx({
       effects,
@@ -563,7 +607,9 @@ function drawMatchWinner() {
   const side = match.wins.findIndex((wins) => wins >= WINS_NEEDED);
   if (side < 0) return;
 
-  const text = `${NAMES[side]} VENCE`;
+  // No espelho os nomes são iguais: diz-se de que lado é.
+  const who = names[0] === names[1] ? `${names[side]} (${side === 0 ? '1P' : '2P'})` : names[side];
+  const text = `${who} VENCE`;
   ctx.save();
   ctx.font = 'italic 900 44px sans-serif';
   ctx.textAlign = 'center';
@@ -772,7 +818,23 @@ function updateMenu() {
   menu.update();
   arena.draw(ctx);
   menu.draw(ctx);
-  if (readConfirm()) startMatch(menu.mode);
+  if (readConfirm()) {
+    screen = 'select';
+    characterSelect.begin(menu.mode);
+  }
+}
+
+/** A escolha de personagem, por cima da arena; acabada, começa a partida. */
+function updateSelect() {
+  const result = characterSelect.update();
+  arena.draw(ctx);
+  characterSelect.draw(ctx);
+  if (result === 'back') {
+    screen = 'menu';
+  } else if (result === 'start') {
+    picks = characterSelect.picks;
+    startMatch(menu.mode);
+  }
 }
 
 /**
@@ -783,6 +845,10 @@ function updateMenu() {
 function tick() {
   if (screen === 'menu') {
     updateMenu();
+    return;
+  }
+  if (screen === 'select') {
+    updateSelect();
     return;
   }
 
