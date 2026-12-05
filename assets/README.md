@@ -83,7 +83,7 @@ ficheiro explica os campos. Quem executa a tabela é o `js/MoveFighter.js`.
 | Enter | saltar a apresentação do início; revanche, quando aparece "Tentar novamente?" |
 | Backspace | voltar ao menu, no fim da partida |
 
-W e S não fazem nada sozinhas (S agacha): escolhem a variante do golpe. Os
+W e S não fazem nada sozinhas (S defende): escolhem a variante do golpe. Os
 comandos com vírgula são sequências, como no MUGEN: S, depois D (ou A), e o
 botão; os supers repetem a sequência duas vezes. A e D contam para a frente
 e para trás do Kaneki, e o golpe sai para onde ele olhava quando começou.
@@ -176,7 +176,7 @@ node tools/mugenfxsmall.mjs ChaosTanjiro.sff ChaosTanjiro.air assets/tanjiro/fx-
 `accao/2` fica com um frame em cada dois. O que ficou de fora do original
 está no cimo do `js/tanjiroExtraMoves.js`.
 
-Joga-se com ele a dois: as setas andam e agacham, e os números (os de cima
+Joga-se com ele a dois: as setas andam e defendem, e os números (os de cima
 ou os do teclado numérico) são os botões.
 
 Na apresentação, a câmara passa para ele depois da entrada do Kaneki e fica
@@ -189,7 +189,7 @@ são as outras do original: cai no chão, esgotado.
 
 | Tecla | O que faz | Energia |
 |---|---|---|
-| ← / → | andar · ↓ agachar | |
+| ← / → | andar · ↓ defender | |
 | 1 | soco (combo A) | |
 | 2 | saltar | |
 | 3 | correr; no ar, investida | |
@@ -294,6 +294,22 @@ direito com o Kaneki usa as teclas do jogador 2 na lista dele:
 
 Os lutadores que se podem escolher estão no `ROSTER`, em `js/main.js`.
 
+## A guarda
+
+Baixo (S, ↓, ou a cruz para baixo no comando) já não agacha: põe o lutador
+em guarda. Parado, vira-se para o adversário e defende tudo o que vier da
+frente — também quem lhe salte por cima. Um golpe defendido não tira vida:
+empurra um pouco e prende-o uns ticks na guarda (60% do atordoamento do
+golpe). Para quem bateu não conta como acertar: o combo não segue, e os
+golpes que só continuam se acertarem (o ultimate do Kaneki, os supers) param
+ali. Não se defende o que vem por trás, nem os agarrões (o ↓ + 4 do
+Tanjiro). Com baixo e um botão sai o golpe dessa variante, como antes.
+
+O Kaneki defende com a kagune enrolada à frente; o Tanjiro com a espada
+atravessada (sem espada, agachado). O computador defende às vezes os golpes
+que o jogador começa perto dele. Os números estão no topo do
+`js/MoveFighter.js` (`GUARD_*`).
+
 ## Comandos
 
 Qualquer comando que o browser reconheça (Xbox, PlayStation, a maioria dos
@@ -305,7 +321,7 @@ treino.
 
 | Botão (Xbox / PlayStation) | Acção | Jogador 1 | Jogador 2 |
 |---|---|---|---|
-| cruz ou analógico esquerdo | andar, agachar, direcções | W A S D | setas |
+| cruz ou analógico esquerdo | andar, defender (baixo), direcções | W A S D | setas |
 | X / □ | soco | J | 1 |
 | Y / △ | pesado | O | 6 |
 | B / ○ | kagune / espada | U | 4 |
@@ -324,7 +340,7 @@ estas teclas mudam as opções:
 
 | Tecla | O que faz |
 |---|---|
-| T | o que o boneco faz: parado, agachado, a saltar, o computador, ou o jogador 2 com as teclas dele |
+| T | o que o boneco faz: parado, a defender, a saltar, o computador, ou o jogador 2 com as teclas dele |
 | Y | energia infinita para os dois (ligada ao começar) |
 | H | mostra as caixas de colisão |
 | R | põe os dois outra vez no sítio do início |

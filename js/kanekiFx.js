@@ -31,6 +31,8 @@ const SPARKS = {
   ],
   // Espada: só o brilho do corte.
   cut: [{ action: 7015, scale: 0.16 }],
+  // Um golpe defendido: o brilho branco do choque, maior e sem faíscas.
+  guard: [{ action: 7015, scale: 0.22, fadeOut: 4 }],
   // Kagune e especiais: faíscas vermelhas e o brilho do corte.
   slash: [
     { action: 1011, scale: 0.22 },

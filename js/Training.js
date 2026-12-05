@@ -4,7 +4,7 @@
  * dos dois volta a encher. Um painel mostra o dano e os golpes de cada
  * combo, e umas teclas que os lutadores não usam mudam as opções:
  *
- *   T  o que o boneco faz: parado, agachado, a saltar, o computador, ou o
+ *   T  o que o boneco faz: parado, a defender, a saltar, o computador, ou o
  *      jogador 2 (com as teclas dele)
  *   Y  energia infinita para os dois
  *   H  mostra as caixas de colisão
@@ -16,7 +16,7 @@ const DESIGN_WIDTH = 1280;
 /** O que o boneco pode fazer, pela ordem em que o T as percorre. */
 export const DUMMY_MODES = [
   { id: 'stand', label: 'parado' },
-  { id: 'crouch', label: 'agachado' },
+  { id: 'crouch', label: 'a defender' },
   { id: 'jump', label: 'a saltar' },
   { id: 'cpu', label: 'computador' },
   { id: 'player', label: 'jogador 2' },

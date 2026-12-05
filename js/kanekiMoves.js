@@ -33,8 +33,9 @@
  *   hits       vários `hit`, cada um armado num `elem`
  *   next       o golpe que se segue a este quando acaba, sem tecla
  *   chains     encadeamentos, por ordem: [{ input, down, to, on, minTime,
- *              minElem, power }]. `on` é 'hit' ou 'contact' (tem de ter
- *              acertado); o primeiro que servir ganha
+ *              minElem, power, from }]. `on` é 'hit' ou 'contact' (tem de
+ *              ter acertado); `from` (golpe anterior) => se vale; o
+ *              primeiro que servir ganha
  *   projectiles  partes do golpe que vivem fora do corpo e acertam sozinhas
  *              (ver spawnProjectile, no MoveFighter)
  *   effects    o que o golpe larga só para se ver: [{ time | elem, action,
@@ -92,6 +93,8 @@ export const KANEKI_CONSTANTS = {
   maxPower: 3000,
   /** A vida do MUGEN vai até 1000; a do jogo até 100. */
   damageScale: 0.1,
+  /** O som de defender um golpe. */
+  guardSound: [10, 134],
 };
 
 export const KANEKI_MOVES = {

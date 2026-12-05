@@ -85,9 +85,10 @@ export function resolveHits(fighters) {
         }
         if (!point) continue;
 
-        // O empurrão vai para o lado para onde o golpe está virado.
-        defender.receiveHit({ ...attack.hit, direction: attack.facing });
-        attack.onHit({ point, defender });
+        // O empurrão vai para o lado para onde o golpe está virado. Quem está
+        // em guarda pode defendê-lo: quem bateu fica a saber.
+        const result = defender.receiveHit({ ...attack.hit, direction: attack.facing });
+        attack.onHit({ point, defender, blocked: result === 'blocked' });
         break;
       }
     }

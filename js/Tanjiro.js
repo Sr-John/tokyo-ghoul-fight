@@ -134,7 +134,7 @@ const SWORD = {
 };
 
 /** As animações que mudam sem espada (idle → idleSwordless…). */
-const SWORDLESS_POSES = new Set(['idle', 'walk', 'jump', 'crouch']);
+const SWORDLESS_POSES = new Set(['idle', 'walk', 'jump', 'crouch', 'guard', 'guardHit']);
 
 /**
  * Animações que o jogo corta de outras, porque o original muda de animação
@@ -153,7 +153,69 @@ function withDerivedActions(character) {
       character.actions[number] = { frames: source.frames.slice(elem - 1) };
     }
   }
+  addBarrageAnimations(character);
   return character;
+}
+
+/**
+ * As rajadas, que o pacote não traz: montam-se com frames dos cortes que
+ * já existem, depressa e um a seguir ao outro. Cada frame leva as caixas
+ * de ataque dele, por isso cada corte acerta onde se vê a espada. Os
+ * números (`elem`) dos golpes em tanjiroMoves.js contam estes frames.
+ *
+ *   260  a rajada do J: cortes do 200 e estocadas do 210, e a estocada
+ *        grande do 220 a fechar
+ *   280  a rajada do U: os cortes do 400, 410 e 420, e o corte de cima
+ *        do 611 a fechar
+ */
+function addBarrageAnimations(character) {
+  const { actions } = character;
+  const frame = (action, index, ticks) => (
+    actions[action]?.frames[index] ? { ...actions[action].frames[index], t: ticks } : null
+  );
+  const build = (number, frames) => {
+    if (actions[number] || frames.some((entry) => !entry)) return;
+    actions[number] = { frames };
+  };
+
+  build(260, [
+    frame(200, 0, 3),    // 1  o balanço
+    frame(200, 1, 3),    // 2  1.º corte
+    frame(210, 0, 2),    // 3
+    frame(210, 2, 3),    // 4  2.º, a estocada
+    frame(200, 0, 2),    // 5
+    frame(200, 2, 3),    // 6  3.º
+    frame(210, 0, 2),    // 7
+    frame(210, 2, 3),    // 8  4.º
+    frame(200, 0, 2),    // 9
+    frame(200, 3, 3),    // 10 5.º
+    frame(220, 0, 3),    // 11 o balanço do último
+    frame(220, 1, 8),    // 12 a estocada grande
+    frame(220, 2, 4),    // 13
+    frame(220, 3, 5),    // 14 de volta à guarda
+  ]);
+
+  // A guarda: a espada atravessada à frente do corpo (o 3.º frame da pose
+  // 180, que nenhum golpe usava). A aguentar um golpe, recua um pouco.
+  const guardFrame = frame(180, 2, 1);
+  if (guardFrame && !actions.guard) {
+    actions.guard = { frames: [guardFrame] };
+    actions.guardHit = { frames: [{ ...guardFrame, x: (guardFrame.x ?? 0) - 2 }] };
+  }
+
+  build(280, [
+    frame(400, 2, 2),    // 1  o balanço
+    frame(400, 3, 3),    // 2  1.º corte
+    frame(410, 1, 2),    // 3
+    frame(410, 2, 3),    // 4  2.º
+    frame(420, 0, 2),    // 5
+    frame(420, 1, 3),    // 6  3.º
+    frame(400, 2, 2),    // 7
+    frame(400, 3, 3),    // 8  4.º
+    frame(611, 1, 4),    // 9  a espada lá em cima
+    frame(611, 3, 8),    // 10 o corte de cima, a fechar
+    frame(611, 4, 5),    // 11 de volta à guarda
+  ]);
 }
 
 /** As animações de estar e reagir, pelo número da acção no MUGEN. */
@@ -162,12 +224,19 @@ const TANJIRO_ACTIONS = {
   walk: { action: 20 },
   jump: { action: 41 },
   crouch: { action: 11 },
+  // A guarda (baixo): a espada atravessada à frente (montada no
+  // addBarrageAnimations, com um frame da pose 180).
+  guard: { action: 'guard' },
+  guardHit: { action: 'guardHit' },
 
   // Sem espada, o original soma 11000 às de estar (a Var(11)).
   idleSwordless: { action: 11000 },
   walkSwordless: { action: 11020 },
   jumpSwordless: { action: 11041 },
   crouchSwordless: { action: 11011 },
+  // Sem espada, defende agachado.
+  guardSwordless: { action: 11011 },
+  guardHitSwordless: { action: 11011 },
 
   hurt: { action: 5000 },
   hurtAir: { action: 5050 },
@@ -284,8 +353,10 @@ export class Tanjiro extends MoveFighter {
     if (move?.counter && this.moveTime <= move.counter && !this.isLocked) {
       this.startMove(move.onCounter);
       // O adversário fica preso enquanto ele lhe passa por trás.
-      this.opponent?.receiveHit({ damage: 0, stun: 45, pause: 30, direction: this.facing });
-      return;
+      this.opponent?.receiveHit({
+        damage: 0, stun: 45, pause: 30, direction: this.facing, unblockable: true,
+      });
+      return 'blocked';
     }
     const defense = this.autoDefense();
     if (defense !== null) {
@@ -295,9 +366,9 @@ export class Tanjiro extends MoveFighter {
       this.knockback = 0;
       this.hitPause = 0;
       this.startMove(defense);
-      return;
+      return 'blocked';
     }
-    super.receiveHit(hit);
+    return super.receiveHit(hit);
   }
 
   /**
@@ -542,13 +613,19 @@ export class Tanjiro extends MoveFighter {
     if (!defender || defender.isDefeated) return;
 
     const gameHit = this.toGameHit(hit);
-    defender.receiveHit({ ...gameHit, direction: this.facing });
-    this.moveHit = true;
-    this.activeHit = hit;
+    // Quem já foi apanhado está a apanhar e não se defende; quem estava em
+    // guarda defende, e aí só faísca a guarda.
+    const result = defender.receiveHit({ ...gameHit, direction: this.facing });
     const point = {
       x: defender.position.x + defender.width / 2,
       y: defender.position.y + defender.height / 2,
     };
+    if (result === 'blocked') {
+      this.fx?.hit(point, 'guard', this.facing);
+      return;
+    }
+    this.moveHit = true;
+    this.activeHit = hit;
     this.onHitLanded({ point, defender, hit });
     for (const cue of gameHit.sounds) this.playSound?.(cue.sound, cue);
   }
@@ -586,11 +663,19 @@ export class Tanjiro extends MoveFighter {
     }
   }
 
-  /** Larga o arco que a espada deixa no ar, no tick em que o golpe o marca. */
+  /**
+   * Larga o arco que a espada deixa no ar, no tick em que o golpe o marca.
+   * Um golpe de vários cortes (as rajadas) traz uma lista de arcos.
+   */
   drawSlash() {
     const { slash } = this.move;
-    if (!slash || !this.fx || this.eventTime(slash) !== this.moveTime) return;
+    if (!slash || !this.fx) return;
+    for (const arc of Array.isArray(slash) ? slash : [slash]) {
+      if (this.eventTime(arc) === this.moveTime) this.spawnSlash(arc);
+    }
+  }
 
+  spawnSlash(slash) {
     // O arco na cor do modo em que está: água, ou fogo.
     const tinted = slash.action + (this.isHinokami ? FIRE_ARCS : WATER_ARCS);
     const action = this.character?.has(tinted) ? tinted : slash.action;
@@ -671,7 +756,14 @@ export class Tanjiro extends MoveFighter {
     if (!defender || defender.isDefeated) return;
     // O MoveFighter, não o do Tanjiro: a espada não leva o extra da Dança.
     const gameHit = MoveFighter.prototype.toGameHit.call(this, hit);
-    defender.receiveHit({ ...gameHit, direction });
+    // A espada atirada pode ser defendida: aí só faísca a guarda.
+    if (defender.receiveHit({ ...gameHit, direction }) === 'blocked') {
+      this.fx?.hit({
+        x: defender.position.x + defender.width / 2,
+        y: defender.position.y + defender.height / 2,
+      }, 'guard', direction);
+      return;
+    }
     this.onSwordImpact(defender, hit, direction);
   }
 

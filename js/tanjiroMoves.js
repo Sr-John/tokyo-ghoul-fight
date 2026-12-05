@@ -90,6 +90,45 @@ function cut({ action, advance, voice, swing = SWING, arc, damage = 10, pause = 
   };
 }
 
+/**
+ * Uma rajada: vários cortes rápidos, cada um com o seu arco e um toque
+ * fraco, e um último mais forte que empurra. `cuts` e `finish` são
+ * [elem, arco]; os elem contam os frames da animação montada no Tanjiro.js.
+ */
+function barrage({ action, voice, cuts, finish, chains }) {
+  const [finishElem, finishArc] = finish;
+  return {
+    action,
+    physics: 'S',
+    stop: true,
+    power: 80,
+    // Vai avançando, para os cortes não saírem do alcance.
+    velocity: [
+      { time: 0, x: 1.5 },
+      { elem: cuts[2][0], x: 1.5 },
+      { elem: finishElem, x: 3 },
+    ],
+    sounds: [
+      { time: 0, sound: voice },
+      ...cuts.map(([elem], index) => ({ elem, sound: index % 2 ? [1, 35] : SWING, volume: 0.7 })),
+      { elem: finishElem, sound: [1, 37] },
+    ],
+    slash: [...cuts.map(([, arc]) => arc), finishArc],
+    hits: [
+      ...cuts.map(([elem]) => ({
+        elem, damage: 4, stun: 16, push: [-0.5, 0], pause: [2, 4], spark: 'cut',
+      })),
+      {
+        elem: finishElem, damage: 12, stun: 26, push: [-4, 0], pause: [8, 12], spark: 'cut',
+      },
+    ],
+    chains,
+  };
+}
+
+/** O corte que levanta (240) só tem seguimento quando não fecha o combo do U. */
+const opensCombo = (previous) => previous !== 420 && previous !== 280;
+
 /** Encadeamentos de um corte: cada botão leva ao golpe seguinte do seu combo. */
 const follow = (a, b, c) => [
   ...(a ? [{ input: 'a', to: a, on: 'contact' }] : []),
@@ -108,6 +147,8 @@ export const TANJIRO_CONSTANTS = {
   // A vida do MUGEN passa para a do jogo dividida por 10; o Tanjiro bate
   // 20% mais forte do que o normal (attack = 120).
   damageScale: 0.12,
+  /** O som de defender um golpe: a espada a aparar. */
+  guardSound: [5, 34],
 };
 
 /** A vida dele no jogo: 1200 no original. */
@@ -133,7 +174,7 @@ export const TANJIRO_MOVES = {
       { input: 'jump', to: 'jump', minTime: 3 },
       { input: 'a', to: 250, minTime: 3 },
       { input: 'b', to: 250, minTime: 3 },
-      { input: 'c', to: 250, minTime: 3 },
+      { input: 'c', to: 255, minTime: 3 },
     ],
     tick(fighter) {
       if (fighter.moveTime > 10 && !fighter.isHoldingForward) fighter.startMove(61);
@@ -183,7 +224,29 @@ export const TANJIRO_MOVES = {
   220: cut({
     action: 220, advance: 2, voice: [0, 24], swing: [1, 35], pause: [12, 10],
     arc: slash(2, [75, -4], 77, 7210),
-    chains: follow(230, 320, 420),
+    // No combo do J, a seguir vem a rajada de cortes (260), e só depois o rodopio.
+    chains: follow(260, 320, 420),
+  }),
+
+  // A rajada do J: cinco cortes rápidos e a estocada grande a fechar. A
+  // animação monta-se no Tanjiro.js, com frames do 200, do 210 e do 220.
+  260: barrage({
+    action: 260,
+    voice: [0, 24],
+    cuts: [
+      [2, slash(2, [22, 10], 140)],
+      [4, slash(4, [18, -1], 275)],
+      [6, slash(6, [22, 10], 140)],
+      [8, slash(8, [18, -1], 275)],
+      [10, slash(10, [22, 10], 140)],
+    ],
+    finish: [12, slash(12, [75, -4], 77, 7210)],
+    // O J a seguir dá o rodopio e o fecho de sempre.
+    chains: [
+      { input: 'a', to: 230, on: 'contact', minElem: 12 },
+      { input: 'b', to: 320, on: 'contact', minElem: 12 },
+      { input: 'c', to: 420, on: 'contact', minElem: 12 },
+    ],
   }),
 
   // A rodar com a espada: dois toques fracos, e o fecho (235).
@@ -234,7 +297,67 @@ export const TANJIRO_MOVES = {
     velocity: [{ time: 0, x: 2 }],
     sounds: [{ time: 0, sound: SWING }],
     slash: slash(2, [18, 1], 135),
-    hit: { damage: 20, stun: 15, push: [-2, -7], fall: true, pause: [11, 10], spark: 'cut' },
+    hit: { damage: 20, stun: 18, push: [-2, -7], fall: true, pause: [11, 10], spark: 'cut' },
+    // No ar, ainda se lhe chega: a estocada (J), um corte (U), ou saltar
+    // atrás dele. Só quando abre o combo (baixo + J, cima + U): no fim do
+    // combo do U (depois do 420 ou da rajada 280) fecha, senão dava um ciclo.
+    chains: [
+      ...follow(210, null, 410).map((chain) => ({ ...chain, from: opensCombo })),
+      { input: 'jump', to: 'jump', on: 'contact', minElem: 3 },
+    ],
+  },
+
+  // A correr + U: rodopia para a frente, com a espada à volta.
+  255: {
+    action: 230,
+    physics: 'S',
+    loop: true,
+    duration: 36,
+    power: 30,
+    velocity: [{ time: 0, x: 9 }],
+    sounds: [
+      { time: 0, sound: [0, 21] },
+      { elem: 4, sound: [5, 34] },
+      { elem: 8, sound: [5, 34] },
+    ],
+    hits: [
+      { elem: 4, damage: 7, stun: 18, push: [-1, 0], pause: [4, 6], spark: 'cut' },
+      { elem: 8, damage: 7, stun: 22, push: [-2.5, 0], pause: [6, 10], spark: 'cut' },
+    ],
+    chains: follow(200, 300, 400),
+  },
+
+  // Baixo + U, sem energia para o agarrão: corte rasteiro que derruba.
+  270: {
+    action: 300,
+    physics: 'S',
+    stop: true,
+    power: 60,
+    velocity: [{ time: 0, x: 3 }],
+    sounds: [
+      { time: 0, sound: [0, 23] },
+      { time: 0, sound: [1, 37] },
+    ],
+    slash: slash(3, [14, 1], -4),
+    hit: { damage: 14, stun: 20, push: [-2.5, -3], fall: true, pause: [10, 12], spark: 'cut' },
+    chains: [{ input: 'dash', to: 60, on: 'hit', minElem: 4 }],
+  },
+
+  // Cima + J (sem energia para o reforço): corte de cima para baixo, com a
+  // espada levantada. É a animação 611 do pacote, que nenhum golpe usava.
+  285: {
+    action: 611,
+    physics: 'S',
+    stop: true,
+    power: 60,
+    velocity: [{ time: 0, x: 2 }],
+    sounds: [
+      { time: 0, sound: [0, 25] },
+      { elem: 3, sound: [1, 35] },
+    ],
+    slash: slash(4, [30, 6], 250),
+    hit: { damage: 14, stun: 18, push: [-2, 0], pause: [10, 10], spark: 'cut' },
+    chains: follow(210, 310, 410),
   },
 
   // A correr: investida de espada à frente.
@@ -294,10 +417,28 @@ export const TANJIRO_MOVES = {
   420: {
     ...cut({
       action: 420, advance: 4, voice: [0, 21], pause: [11, 10], arc: slash(2, [17, -4], 243),
-      chains: follow(240),
+      chains: follow(240, null, 280),
     }),
     power: 80,
   },
+
+  // A rajada do U: quatro cortes rápidos e o corte de cima a fechar; o U a
+  // seguir dá o corte que levanta (240). Frames do 400, 410, 420 e 611.
+  280: barrage({
+    action: 280,
+    voice: [0, 27],
+    cuts: [
+      [2, slash(2, [34, 15], 262)],
+      [4, slash(4, [35, -1], 226)],
+      [6, slash(6, [17, -4], 243)],
+      [8, slash(8, [34, 15], 262)],
+    ],
+    finish: [10, slash(10, [30, 6], 250)],
+    chains: [
+      { input: 'c', to: 240, on: 'contact', minElem: 10 },
+      { input: 'a', to: 240, on: 'contact', minElem: 10 },
+    ],
+  }),
 
   // ---------------------------------------------------------------- no ar
 
@@ -628,6 +769,8 @@ Object.assign(TANJIRO_MOVES, {
     power: -GRAB_POWER,
     velocity: [{ time: 0, x: 6 }],
     hit: {
+      // É um agarrão: a guarda não o pára.
+      unblockable: true,
       damage: 0,
       ratio: 0.1,
       stun: 45,
@@ -936,6 +1079,9 @@ export const TANJIRO_COMMANDS = {
 
     { input: 'dash', to: 60 },
     { input: 'a', down: true, to: 240 },
+    { input: 'a', up: true, to: 285 },
+    { input: 'c', up: true, to: 240 },
+    { input: 'c', down: true, to: 270 },
     { input: 'a', to: 200 },
     { input: 'b', to: 300 },
     { input: 'c', to: 400 },

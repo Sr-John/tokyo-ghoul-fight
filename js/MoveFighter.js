@@ -40,6 +40,16 @@ const SPEED_GHOST_EVERY = 2;
 const HEAVY_DAMAGE = 25;
 const GROUND_BREAK_DAMAGE = 33;
 
+/**
+ * A guarda: quanto do atordoamento do golpe fica (em ticks presos na
+ * guarda, nunca menos do que o mínimo), quanto do empurrão, e quantos
+ * ticks brilha quem defende.
+ */
+const GUARD_STUN_RATIO = 0.6;
+const GUARD_STUN_MIN = 8;
+const GUARD_PUSH_RATIO = 0.7;
+const GUARD_FLASH_TICKS = 6;
+
 /** Quantas direcções premidas se guardam para reconhecer os comandos. */
 const DIRECTION_LOG_SIZE = 8;
 
@@ -95,6 +105,9 @@ export class MoveFighter extends SpriteFighter {
     this.moveHit = false;
     this.activeHit = null;
     this.hitCount = 0;
+
+    // A guarda: ticks presos depois de defender um golpe.
+    this.guardStun = 0;
 
     // Teclas: o estado deste tick, e as premidas há pouco (nome -> ticks que
     // ainda valem).
@@ -323,6 +336,7 @@ export class MoveFighter extends SpriteFighter {
   get isLocked() {
     return this.oneShot !== null
       || this.hitStun > 0
+      || this.guardStun > 0
       || this.isFalling
       || this.downTicks > 0
       || this.isDefeated
@@ -386,8 +400,61 @@ export class MoveFighter extends SpriteFighter {
     // No ar não se muda de rumo: o salto leva a velocidade com que saiu.
     if (!grounded) return;
 
+    // Baixo é a guarda: pára e fica virado para o adversário (assim também
+    // defende quem lhe salta por cima).
+    if (input.down) {
+      this.faceOpponent();
+      this.velocity.x = 0;
+      return;
+    }
+
     if (direction) this.facing = direction;
-    this.velocity.x = input.down ? 0 : direction * constants.walk * this.unit;
+    this.velocity.x = direction * constants.walk * this.unit;
+  }
+
+  /** Vira-se para o adversário, se houver. */
+  faceOpponent() {
+    if (!this.opponent) return;
+    const gap = (this.opponent.position.x + this.opponent.width / 2)
+      - (this.position.x + this.width / 2);
+    this.facing = Math.sign(gap) || this.facing;
+  }
+
+  // ------------------------------------------------------------------ guarda
+
+  /**
+   * Em guarda: com baixo premido, de pé no chão e livre (sem golpe, sem
+   * estar a apanhar), ou ainda a aguentar um golpe defendido (`guardStun`).
+   */
+  get isGuarding() {
+    if (this.guardStun > 0) return true;
+    return this.input.down
+      && this.isOnGround
+      && !this.move
+      && !this.isLocked
+      && !this.isCharging
+      && !this.isVictorious;
+  }
+
+  /**
+   * Defende um golpe: não perde vida, recua um pouco e fica uns ticks preso
+   * na guarda. Só se defende o que vem da frente.
+   */
+  blockHit(hit) {
+    this.guardStun = Math.max(GUARD_STUN_MIN, Math.round((hit.stun ?? 0) * GUARD_STUN_RATIO));
+    this.knockback = (hit.knockback ?? 0) * GUARD_PUSH_RATIO * (hit.direction ?? 1);
+    this.hitPause = hit.pause ?? 0;
+    // O mesmo clarão de quem apanha, mais curto.
+    this.hitFlash = GUARD_FLASH_TICKS;
+    const sound = this.constants.guardSound;
+    if (sound) this.playSound?.(sound, { volume: 0.6 });
+  }
+
+  /** Se um golpe vindo nesta direcção é defendido. */
+  canBlock(hit) {
+    if (hit.unblockable || !this.isGuarding) return false;
+    // `direction` é para onde o golpe empurra: vindo da frente, é para trás dele.
+    return hit.direction === -this.facing;
   }
 
   // ------------------------------------------------------------------ efeitos
@@ -614,6 +681,8 @@ export class MoveFighter extends SpriteFighter {
     for (const chain of move.chains ?? []) {
       // 'hit' e 'contact' só diferem quando há defesa, que o jogo não tem.
       if (chain.on && !this.moveHit) continue;
+      // `from`: só vale se o golpe veio de um destes (para não fechar ciclos).
+      if (chain.from && !chain.from(this.prevMoveId)) continue;
       if (chain.minTime && this.moveTime < chain.minTime) continue;
       if (chain.minElem && this.moveTime < this.elemStart(chain.minElem)) continue;
       if (chain.down && !this.input.down) continue;
@@ -650,6 +719,8 @@ export class MoveFighter extends SpriteFighter {
       stun: hit.stun,
       pause: hit.pause[1],
       sounds: hit.sounds ?? [],
+      // Os agarrões passam pela guarda.
+      unblockable: Boolean(hit.unblockable),
     };
   }
 
@@ -662,6 +733,10 @@ export class MoveFighter extends SpriteFighter {
   }
 
   registerHit(impact) {
+    if (impact?.blocked) {
+      this.registerBlocked(impact);
+      return;
+    }
     super.registerHit(impact);
 
     if (impact) this.onHitLanded({ ...impact, hit: this.activeHit });
@@ -676,6 +751,19 @@ export class MoveFighter extends SpriteFighter {
     this.hitPause = this.activeHit.pause[0];
     // Os golpes de vários toques voltam a armar-se.
     if (this.hitCount < (this.activeHit.max ?? 1)) this.hasHit = false;
+  }
+
+  /**
+   * O golpe foi defendido: conta o toque (para não bater outra vez no mesmo
+   * tick) e segura quem bateu, mas não é contacto — o combo não segue e os
+   * golpes que dependem de acertar (o ultimate, os agarrões) não arrancam.
+   */
+  registerBlocked({ point } = {}) {
+    this.hasHit = true;
+    this.hitCount += 1;
+    this.hitPause = this.activeHit?.pause[0] ?? 0;
+    if (point) this.fx?.hit(point, 'guard', this.facing);
+    if (this.hitCount < (this.activeHit?.max ?? 1)) this.hasHit = false;
   }
 
   /**
@@ -904,6 +992,11 @@ export class MoveFighter extends SpriteFighter {
         onHit: (impact) => {
           helper.hasHit = true;
           helper.lastHit = helper.tick;
+          // Defendido: só a faísca da guarda, sem contar como acertar.
+          if (impact?.blocked) {
+            this.fx?.hit(impact.point, 'guard', helper.facing);
+            return;
+          }
           this.moveHit = true;
           if (impact) this.onHitLanded({ ...impact, hit: helper.source });
           for (const cue of helper.hit.sounds) this.playSound?.(cue.sound, cue);
@@ -925,10 +1018,20 @@ export class MoveFighter extends SpriteFighter {
     return super.getHurtBoxes();
   }
 
-  /** Apanhar desfaz o que o lutador trazia agarrado a si. */
+  /**
+   * Apanhar desfaz o que o lutador trazia agarrado a si. Em guarda, e com o
+   * golpe a vir da frente, defende-o. Devolve 'blocked' nesse caso, para
+   * quem bateu saber que não acertou.
+   */
   receiveHit(hit) {
+    if (this.canBlock(hit)) {
+      this.blockHit(hit);
+      return 'blocked';
+    }
+    this.guardStun = 0;
     super.receiveHit(hit);
     this.helpers = this.helpers.filter((helper) => !helper.bound);
+    return 'hit';
   }
 
   // ------------------------------------------------------------------ ciclo
@@ -936,11 +1039,13 @@ export class MoveFighter extends SpriteFighter {
   resolveAnimationName() {
     if (this.move && !this.isLocked) return `move:${this.moveId}`;
 
-    const crouching = !this.isLocked
-      && this.isOnGround
-      && this.input.down
-      && this.animator.has('crouch');
-    if (crouching) return 'crouch';
+    // Baixo já não agacha: é a guarda. A aguentar um golpe, a pose de
+    // defender; sem ela, a de guarda; sem nenhuma, a de agachar.
+    if (this.isGuarding) {
+      if (this.guardStun > 0 && this.animator.has('guardHit')) return 'guardHit';
+      if (this.animator.has('guard')) return 'guard';
+      if (this.animator.has('crouch')) return 'crouch';
+    }
 
     return super.resolveAnimationName();
   }
@@ -950,6 +1055,7 @@ export class MoveFighter extends SpriteFighter {
 
     // Durante a pausa do impacto nada avança, nem os golpes.
     if (this.hitPause === 0) {
+      if (this.guardStun > 0) this.guardStun -= 1;
       this.think();
       this.updateHelpers();
     }

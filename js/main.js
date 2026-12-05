@@ -269,7 +269,7 @@ const CONTROLS = [
   {
     player: 1,
     // Cada acção pode ter mais do que uma tecla. W e S não fazem nada
-    // sozinhas (S agacha): escolhem a variante do golpe.
+    // sozinhas (S defende): escolhem a variante do golpe.
     left: ['KeyA'],
     right: ['KeyD'],
     up: ['KeyW'],

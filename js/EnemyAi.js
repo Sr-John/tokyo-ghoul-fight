@@ -36,7 +36,14 @@ const CHANCE = {
   // Sem espada: ir buscá-la, e apanhá-la quando está ao pé dela.
   fetchSword: 0.6,
   pickUpSword: 0.5,
+  // Defender um golpe do jogador que comece perto dele.
+  guard: 0.35,
 };
+
+/** Ticks que fica em guarda quando decide defender (baixo premido). */
+const GUARD_TICKS = 24;
+/** Até que distância (px) defende um golpe que o jogador comece. */
+const GUARD_RANGE = REACH + 90;
 
 /** Sem espada, o computador recupera-a sozinho passado este tempo (20 s), como no original. */
 const SWORD_RETURN_TICKS = 1200;
@@ -69,11 +76,17 @@ export class EnemyAi {
     this.lastButton = 'a';
     /** A andar até à espada, sem parar ao chegar ao alcance do jogador. */
     this.fetching = false;
+    /** O golpe do jogador já visto, para decidir defender uma vez por golpe. */
+    this.seenMove = 0;
   }
 
   /** As teclas deste tick. */
   next() {
     if (!this.enabled || this.target.isDefeated || this.fighter.isDefeated) return {};
+
+    if (this.shouldGuard()) {
+      this.queue = Array.from({ length: GUARD_TICKS }, () => ({ down: true }));
+    }
 
     if (this.queue.length > 0) return this.queue.shift();
 
@@ -209,6 +222,21 @@ export class EnemyAi {
     this.queue.push(this.direction(toward));
     this.press(this.lastButton);
     return {};
+  }
+
+  /**
+   * Se defende agora: quando o jogador começa um golpe perto dele e ele está
+   * livre e no chão. Decide uma vez por golpe, à sorte.
+   */
+  shouldGuard() {
+    const { fighter, target } = this;
+    const moveId = target.move ? target.moveId : 0;
+    const fresh = moveId !== 0 && moveId !== this.seenMove;
+    this.seenMove = moveId;
+    if (!fresh || fighter.move || !fighter.isOnGround || fighter.isLocked) return false;
+
+    const gap = Math.abs((target.position.x + target.width / 2) - (fighter.position.x + fighter.width / 2));
+    return gap <= GUARD_RANGE && Math.random() < CHANCE.guard;
   }
 
   direction(side) {

@@ -95,13 +95,16 @@ function strike(fighter, hit, { spread = 0 } = {}) {
   if (!foe || foe.isDefeated) return false;
 
   fighter.arm(hit);
-  foe.receiveHit({ ...fighter.currentMove, direction: fighter.facing });
+  // Quem já foi apanhado está a apanhar e não se defende; quem estava em
+  // guarda defende, e o super não segue (devolve false, como se falhasse).
+  const blocked = foe.receiveHit({ ...fighter.currentMove, direction: fighter.facing }) === 'blocked';
   const jitter = () => (Math.random() - 0.5) * 2 * spread * fighter.unit;
   const point = {
     x: centerX(foe) + jitter(),
     y: foe.position.y + foe.height * 0.45 + jitter(),
   };
-  fighter.registerHit({ point, defender: foe });
+  fighter.registerHit({ point, defender: foe, blocked });
+  if (blocked) return false;
   if (hit.shake) fighter.fx?.tremble(...hit.shake);
   return true;
 }

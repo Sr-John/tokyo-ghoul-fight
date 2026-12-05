@@ -17,7 +17,7 @@ export const COMMAND_PAGES = [
         {
           heading: 'Golpes normais',
           commands: [
-            ['A / D', 'andar · S agachar'],
+            ['A / D', 'andar · S defender'],
             ['K', 'saltar (no ar outra vez: salto duplo)'],
             ['L', 'correr · no ar, investida'],
             ['J', 'soco · J J J J J: a 4.ª é a rajada'],
@@ -69,14 +69,17 @@ export const COMMAND_PAGES = [
         {
           heading: 'Golpes normais',
           commands: [
-            ['← / →', 'andar · ↓ agachar'],
+            ['← / →', 'andar · ↓ defender'],
             ['2', 'saltar'],
             ['3', 'correr · no ar, investida'],
-            ['1', 'soco (combo)'],
+            ['1', 'combo: a 4.ª é a rajada de cortes'],
             ['6', 'golpe pesado (combo)'],
-            ['4', 'espada (combo)'],
+            ['4', 'combo: rajada na 4.ª, levanta na 5.ª'],
+            ['↑ + 1 · ↓ + 1', 'sem nível: corte de cima · que levanta'],
+            ['↑ + 4 · ↓ + 4', 'sem nível: levanta · rasteira'],
+            ['3 + 1 · 3 + 4', 'a correr: estocada · rodopio'],
             ['9 (segurar)', 'carregar a respiração'],
-            ['↓ + 1', 'liga e desliga a Dança do Deus do Fogo'],
+            ['↓ + 1 (1 nível)', 'liga e desliga a Dança do Deus do Fogo'],
           ],
         },
         {

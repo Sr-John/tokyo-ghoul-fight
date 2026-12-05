@@ -45,6 +45,9 @@ const KANEKI_ACTIONS = {
   walk: { action: 20 },
   jump: { action: 41 },
   crouch: { action: 11 },
+  // A guarda (baixo): a kagune enrolada à frente, e a mesma a aguentar um golpe.
+  guard: { action: 130 },
+  guardHit: { action: 150 },
 
   // Vitória: solta a kagune e fica a estalar o dedo. A Rize aparece ao lado
   // dele a meio (ver drawRize).
