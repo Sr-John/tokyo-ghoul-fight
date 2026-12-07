@@ -1,6 +1,7 @@
 import { buildAnimations, pickSounds } from './characterAnimations.js';
 import { KANEKI_COMMANDS, KANEKI_CONSTANTS, KANEKI_MOVES } from './kanekiMoves.js';
 import { KANEKI_SPECIALS, SPECIAL_FLASHES, superFlash } from './kanekiSpecials.js';
+import { KANEKI_GRAB } from './kanekiGrab.js';
 import { KANEKI_SUPERS } from './kanekiSupers.js';
 import { combineMoves } from './moveTables.js';
 import { MoveFighter } from './MoveFighter.js';
@@ -10,6 +11,7 @@ const { moves: MOVES, commands: COMMANDS } = combineMoves(
   { moves: KANEKI_MOVES, commands: KANEKI_COMMANDS },
   KANEKI_SUPERS,
   KANEKI_SPECIALS,
+  KANEKI_GRAB,
 );
 
 // O Binge Strike e o Rinkaku Assault vivem na tabela principal, mas no
@@ -229,6 +231,68 @@ function addKaguneBarrageAnimation(character) {
   }
 }
 
+/**
+ * O agarrão (os golpes 800 e 805, ver kanekiGrab.js). O pacote só traz o
+ * agarrão do Half Kill; monta-se com os frames dele (os sprites 213, que a
+ * forma de máscara tem nos 213,50 e seguintes): o braço esticado, as
+ * joelhadas e o arremesso. Os frames vêm das animações 1500, 1505 e 1510 de
+ * cada forma, com as caixas de corpo delas.
+ */
+const GRAB_ACTION = 800;
+const THROW_ACTION = 805;
+/** Onde o braço esticado (213,4) agarra, nas medidas da arte. */
+const GRAB_BOX = [4, -46, 24, -26];
+
+function addGrabAnimations(character) {
+  for (const form of [0, MASKED_FORM]) {
+    const sources = [1500, 1505, 1510].map((action) => character.actions[action + form]);
+    if (sources.some((source) => !source)) continue;
+
+    // Os frames por sprite: o 213,n sem máscara, o 213,(n + 50) com ela.
+    const bySprite = new Map();
+    for (const source of sources) {
+      for (const frame of source.frames) {
+        if (frame.s && !bySprite.has(frame.s)) bySprite.set(frame.s, frame);
+      }
+    }
+    const shift = form ? 50 : 0;
+    const sprite = (index) => `213,${index + shift}`;
+    if (!bySprite.has(sprite(4))) continue;
+
+    // Sem as caixas de ataque nem o desvio do original: só a que se der.
+    const frame = (index, ticks, extra = {}) => {
+      const { hit, x, ...rest } = bySprite.get(sprite(index)) ?? { s: sprite(index) };
+      return { ...rest, t: ticks, ...extra };
+    };
+
+    character.actions[GRAB_ACTION + form] = {
+      frames: [
+        frame(9, 4),                        // 1 prepara-se
+        frame(4, 6, { hit: [GRAB_BOX] }),   // 2 estica o braço: é aqui que agarra
+        frame(4, 8),                        // 3
+        frame(8, 6),                        // 4 recolhe
+        frame(1, 4),                        // 5
+      ],
+    };
+    character.actions[THROW_ACTION + form] = {
+      frames: [
+        frame(4, 10),   // 1  segura-o
+        frame(5, 3),    // 2
+        frame(6, 3),    // 3  1.ª joelhada
+        frame(7, 8),    // 4
+        frame(5, 3),    // 5
+        frame(6, 3),    // 6  2.ª joelhada
+        frame(7, 8),    // 7
+        frame(9, 6),    // 8  agarra-o para o atirar
+        frame(11, 3),   // 9
+        frame(12, 10),  // 10 atira-o
+        frame(13, 5),   // 11
+        frame(1, 5),    // 12
+      ],
+    };
+  }
+}
+
 const KANEKI_SOUNDS = pickSounds(KANEKI_ACTIONS);
 
 /** Todas as animações do Kaneki numa das formas: `form` é 0 ou MASKED_FORM. */
@@ -296,6 +360,7 @@ export class Kaneki extends MoveFighter {
       addMaskAnimation(character);
       addBarrageAnimation(character);
       addKaguneBarrageAnimation(character);
+      addGrabAnimations(character);
     }
 
     super({

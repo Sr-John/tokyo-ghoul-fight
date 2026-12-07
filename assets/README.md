@@ -68,6 +68,7 @@ ficheiro explica os campos. Quem executa a tabela é o `js/MoveFighter.js`.
 | L | correr (no ar: investida); dois toques em A ou D fazem o mesmo |
 | J | soco (J J J J J: soco, directo, avanço, rajada de socos, gancho) · W + J gancho que levanta · S + J avanço com o kakugan |
 | O | golpe pesado · S + O kagune que rebenta do chão |
+| A / D + O, colado ao adversário | agarrão: duas joelhadas e atira-o ao chão; passa pela guarda (sem energia; só apanha quem está de pé e fora de um combo) |
 | U | kagune (U U U U: estocada, chicotada, rajada de kagune, leque que levanta) · W + U leque que levanta, e o U segue · S + U chicote longo, e o U dá a rajada |
 | L e depois J / U | a correr: J é o avanço com o kakugan (segue no combo do J), S + J o salto por cima, U a kagune que atira ao ar (o U a seguir ainda o apanha no ar) |
 | I | especial 1, Binge Strike (gasta um nível de energia) |
@@ -303,8 +304,8 @@ frente — também quem lhe salte por cima. Um golpe defendido não tira vida:
 empurra um pouco e prende-o uns ticks na guarda (60% do atordoamento do
 golpe). Para quem bateu não conta como acertar: o combo não segue, e os
 golpes que só continuam se acertarem (o ultimate do Kaneki, os supers) param
-ali. Não se defende o que vem por trás, nem os agarrões (o ↓ + 4 do
-Tanjiro). Com baixo e um botão sai o golpe dessa variante, como antes.
+ali. Não se defende o que vem por trás, nem os agarrões (o A / D + O
+colado do Kaneki, o ↓ + 4 do Tanjiro): são a resposta a quem só defende. Com baixo e um botão sai o golpe dessa variante, como antes.
 
 O Kaneki defende com a kagune enrolada à frente; o Tanjiro com a espada
 atravessada (sem espada, agachado). O computador defende às vezes os golpes

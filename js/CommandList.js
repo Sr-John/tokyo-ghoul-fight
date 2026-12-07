@@ -25,6 +25,7 @@ export const COMMAND_PAGES = [
             ['S + J', 'avanço com o kakugan'],
             ['O', 'golpe pesado'],
             ['S + O', 'kagune que rebenta do chão'],
+            ['A / D + O (colado)', 'agarrão: passa pela guarda'],
             ['U', 'kagune · U U U U: a 3.ª é a rajada'],
             ['W + U', 'leque que levanta · U segue'],
             ['S + U', 'chicote longo · U dá a rajada'],

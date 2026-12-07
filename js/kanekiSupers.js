@@ -48,7 +48,7 @@ const centerX = (fighter) => fighter.position.x + fighter.width / 2;
 const groundLine = (fighter) => fighter.bounds.groundY ?? fighter.bounds.height;
 
 /** A que distância está o adversário, para a frente do Kaneki, nas medidas do MUGEN. */
-function opponentGap(fighter) {
+export function opponentGap(fighter) {
   const foe = fighter.opponent;
   return foe ? ((centerX(foe) - centerX(fighter)) * fighter.facing) / fighter.unit : 0;
 }
@@ -62,7 +62,7 @@ const foeIsReeling = (fighter) => Boolean(fighter.opponent?.isInCombo && !fighte
  * Kaneki (negativo = mais alto), sem passar do chão; sem ele, fica no chão.
  * `lying` deixa-o estendido, como os estados 1530/1531 do original.
  */
-function hold(fighter, dx, { dy = null, lying = false } = {}) {
+export function hold(fighter, dx, { dy = null, lying = false } = {}) {
   const foe = fighter.opponent;
   if (!foe || foe.isDefeated) return;
 
@@ -90,7 +90,7 @@ function hold(fighter, dx, { dy = null, lying = false } = {}) {
  * tivesse sido apanhado por ele, com as faíscas e os sons do costume.
  * `spread` espalha o ponto do impacto pelo corpo dele (nas medidas do MUGEN).
  */
-function strike(fighter, hit, { spread = 0 } = {}) {
+export function strike(fighter, hit, { spread = 0 } = {}) {
   const foe = fighter.opponent;
   if (!foe || foe.isDefeated) return false;
 
